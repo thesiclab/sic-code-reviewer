@@ -23,7 +23,7 @@
 
 - `runLocal` (`src/local/`), `createSnapshotGit` (`src/diff/snapshot.ts`), `createCodexCliAdapter` (`src/models/codex-cli.ts`), claude-cli host options, `postReview(..., { setCheck: false })`, library entry `src/lib.ts`. Amendment A6 in `CONTRACT.md`; README section "Run it on your own machine".
 - Tests: fake `codex` executable (`tests/models/codex-cli.test.ts`), snapshot against a real fixture repository and hostile tarballs (`tests/diff/snapshot.test.ts`), the runner end to end with fakes (`tests/local/local.test.ts`). 393 tests.
-- **Unverified until the first live run:** that Codex 0.172 with a custom Responses provider honours every switch in the generated `config.toml` (the adapter fails the call on any tool use either way), and that `--output-schema` works against the provider.
+- **Checked 2026-11-30 against the real Codex CLI 0.172.0** (the pinned linux-x64 binary) and a local fake Responses server: one POST to `<base-url>/responses`, the role prompt as a developer message, `--output-schema` sent as a json_schema text format, the answer and usage parsed. With the feature switches in `CODEX_FEATURES_OFF` the request declares one tool only, `request_user_input` (no shell, patch, web, sub-agent or goal tools). Not yet checked: a real provider (Z.ai) answering that request.
 
 ## 2026-11-30: plan v3 cleanup (branch `plan-v3-cleanup`)
 

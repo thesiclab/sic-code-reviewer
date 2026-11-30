@@ -77,6 +77,12 @@ export const CODEX_FEATURES_OFF = [
   "search_tool",
   "memories",
   "codex_git_commit",
+  "multi_agent",
+  "multi_agent_v2",
+  "goals",
+  "default_mode_request_user_input",
+  "collaboration_modes",
+  "request_permissions_tool",
 ];
 
 /** A TOML basic string (JSON escaping is a subset TOML accepts for these characters). */
@@ -102,6 +108,8 @@ export function buildCodexConfig(
     `web_search = "disabled"`,
     `check_for_update_on_startup = false`,
     `hide_agent_reasoning = true`,
+    `include_permissions_instructions = false`,
+    `include_environment_context = false`,
     `developer_instructions = ${tomlString(systemPrompt)}`,
   ];
   if (reasoningEffort)
