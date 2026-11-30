@@ -89,6 +89,10 @@ node dist/entry/eval-cli.js --fake --out report.md   # eval harness with scripte
 
 Layout: `src/<module>/` with one public `index.ts` each (diff, context, prompts, models, roles, findings, gate, memory, output, cost, eval, github, config, entry). `CONTRACT.md` is the build contract every module follows. `prompts/` holds the prompt text, `eval/` the planted-bug and injection cases.
 
+## Contributing
+
+Every change starts as an issue, and the pull request that makes it says `Closes #N`. See [CONTRIBUTING.md](https://github.com/thesiclab/.github/blob/main/CONTRIBUTING.md) for labels, signed commits and how reviews work.
+
 ## Credits
 
 sic-code-reviewer starts from **Comfy-Org/github-workflows `cursor-review`** (MIT, Copyright (c) 2026 Comfy Org), the best-engineered open-source review pipeline we found. We ported and changed its incremental-diff builder, diff anchors, nonce fencing, prompt wording and severity rubric, the prior-review ledger, output sanitising and delivery fallbacks. Each derived file names its Comfy source and our changes in its header, and `NOTICE` carries Comfy's license. Thank you to the Comfy team for publishing it, and for the blog post on how they run four rival labs as one reviewer.
