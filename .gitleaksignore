@@ -1,0 +1,4 @@
+# False positives of the secret scan, one fingerprint per line (commit:file:rule:line).
+# A test's fake provider key in commit 589d42e (fake-provider-key-0123456789abcdef, assembled at run time);
+# the line now reads fake-provider-key-for-tests, but the commit stays in history.
+589d42eae21c16d984e5b567f285f38950be3178:tests/models/codex-cli.test.ts:generic-api-key:32

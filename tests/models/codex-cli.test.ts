@@ -29,7 +29,7 @@ import { postReview, type GitHubWriter } from "../../src/output/index.js";
 import type { ModelRequest, ModelSpec } from "../../src/types.js";
 import { result } from "../helpers/fixtures.js";
 
-const KEY = ["fake", "provider", "key", "0123456789abcdef"].join("-");
+const KEY = ["fake", "provider", "key", "for", "tests"].join("-");
 const TOKEN = ["sk", "ant", "oat01", "FAKEfakeFAKEfake0123456789abcdef"].join(
   "-",
 );
