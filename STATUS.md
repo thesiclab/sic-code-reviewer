@@ -19,6 +19,12 @@
 - **CI:** `.github/workflows/ci.yml` (typecheck + vitest on Node 24), `.github/workflows/secret-scan.yml` (gitleaks over full history), `.github/dependabot.yml` (npm at `/` and `/claude-cli`, github-actions; weekly, minor+patch grouped).
 - First live run to check: structured output within `--max-turns 1`, and that the CLI's `usage` field is present.
 
+## 2026-11-30: local runner and Codex CLI (branch `local-runner`)
+
+- `runLocal` (`src/local/`), `createSnapshotGit` (`src/diff/snapshot.ts`), `createCodexCliAdapter` (`src/models/codex-cli.ts`), claude-cli host options, `postReview(..., { setCheck: false })`, library entry `src/lib.ts`. Amendment A6 in `CONTRACT.md`; README section "Run it on your own machine".
+- Tests: fake `codex` executable (`tests/models/codex-cli.test.ts`), snapshot against a real fixture repository and hostile tarballs (`tests/diff/snapshot.test.ts`), the runner end to end with fakes (`tests/local/local.test.ts`). 393 tests.
+- **Unverified until the first live run:** that Codex 0.172 with a custom Responses provider honours every switch in the generated `config.toml` (the adapter fails the call on any tool use either way), and that `--output-schema` works against the provider.
+
 ## 2026-11-30: plan v3 cleanup (branch `plan-v3-cleanup`)
 
 - `PLAN.md`: plan v3 rewritten whole (v2, the ten survey additions, amendments A1 to A4, the local runner as a second way to run it). README and CONTRACT point at it instead of a plan file outside the repository.

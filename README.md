@@ -77,6 +77,16 @@ guidance: |
 
 The default duo is a **Claude reviewer through the official Claude Code CLI and a GLM adversary** through Z.ai's OpenAI-compatible endpoint. For the CLI reviewer the prices are the API list prices: on a subscription they bound usage per run rather than a bill. Any OpenAI-compatible endpoint works for either role (GPT, Gemini through a compatible API, a local Ollama model on a self-hosted runner). Reviewer and adversary must be different families for a duo verdict; a same-family or reviewer-only setup runs with a warning and the check summary says "single family".
 
+## Run it on your own machine (local runner)
+
+The same pipeline also runs as a library on a machine you control, on a timer (polling; no inbound webhooks). Build it with `npm ci && npm run build` and import `dist/lib.js`. You provide three things:
+
+- a **`PrSource`**: list open pull requests, read one, its reviews and threads, the three commit ids (merge base, base, head) and a gzip source tarball of each. The reviewer never needs a clone: `createSnapshotGit` builds a private repository from the tarballs (our own tar reader writes only regular files, folders and symlinks, refuses `..` and absolute paths, and never writes through a symlink).
+- a **`GitHubWriter`**, or `null` for a dry run. `postReview(..., { setCheck: false })` posts the review only, for a credential that has pull requests write and nothing else; the verdict is then in the review body.
+- **model adapters**: `createClaudeCliAdapter` (the official Claude Code CLI; a host may pass a loopback pass-through `ANTHROPIC_BASE_URL` and a `--settings` file, nothing else) and `createCodexCliAdapter` (the official OpenAI Codex CLI with a custom Responses provider and its key, for example GLM through Z.ai; Codex's own ChatGPT login is never used), or the HTTP adapters.
+
+`runLocal` reviews only pull requests whose author is on your list (checked on the list and again on the full record), skips drafts and heads it already reviewed, reviews at most a few per run, and stops retrying a head after two failed attempts. If you use consumer subscriptions, keep to your providers' terms: review your own work, do not share the credential, and keep volume ordinary.
+
 ## Development
 
 ```sh

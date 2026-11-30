@@ -203,6 +203,7 @@ export interface FilteredFinding extends Finding {
 
 export type ProviderKind =
   | "claude-cli"
+  | "codex-cli"
   | "anthropic"
   | "openai-compatible"
   | "fake";
