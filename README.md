@@ -17,7 +17,7 @@ The check **fails** when a critical or high finding survives. It is **neutral, n
 
 This is a crowded field. CodeRabbit, GitHub Copilot code review, Greptile and Qodo/PR-Agent are mature products, and there are at least six open-source multi-model or adversarial review Actions (our survey read 17 of them). We do not claim to be better than them.
 
-Our claim is narrower: **two model families plus an adversary catch more real bugs and cry wolf less than one model.** That is a hypothesis. A published benchmark from a similar project (ai-jury) found a panel raised recall but lowered precision. The evaluation harness in this repo exists to test our claim: replays of past PRs, planted-bug PRs, an injection set and AACR-Bench, comparing a single model, two families without an adversary, and the full duo. We will publish the numbers either way, and the kill test in `../plan.md` says when we stop.
+Our claim is narrower: **two model families plus an adversary catch more real bugs and cry wolf less than one model.** That is a hypothesis. A published benchmark from a similar project (ai-jury) found a panel raised recall but lowered precision. The evaluation harness in this repo exists to test our claim: replays of past PRs, planted-bug PRs, an injection set and AACR-Bench, comparing a single model, two families without an adversary, and the full duo. We will publish the numbers either way, and the kill test in `PLAN.md` says when we stop.
 
 Why a second family matters to us: the lab's own PRs are written by an agent that runs on Claude. A Claude-only reviewer would be half grading its own work.
 

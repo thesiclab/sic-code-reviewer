@@ -290,7 +290,9 @@ export type GateReason =
   | { kind: "single-family"; family: string }
   | { kind: "fork-not-reviewed" }
   | { kind: "diff-over-cap"; lines: number; cap: number }
-  | { kind: "cached"; cacheKey: string };
+  | { kind: "cached"; cacheKey: string }
+  /** The run failed before a verdict (not a model call). `stage` is a code-written error name. */
+  | { kind: "run-error"; stage: string };
 
 // ---------------------------------------------------------------------------
 // Memory (module 8)
@@ -387,4 +389,10 @@ export interface ReviewResult {
   redactions: { kind: string; count: number }[];
   /** Counts by placement, including "dropped", for the eval. */
   counts: Record<Placement, number>;
+  /**
+   * Code-written notes about this run (config warnings, an unavailable
+   * newest-hunks hint, an unreadable ledger). Never model or PR text.
+   * Optional so artifacts from older runs still validate.
+   */
+  warnings?: string[];
 }
