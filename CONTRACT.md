@@ -1,6 +1,6 @@
 # sic-code-reviewer: build contract
 
-Version 1, 2026-11-25. Written by the architect from `../plan.md` (v2 plus the v3 additions) and `../survey.md`. Every worker builds to this file. Shared types live in `src/types.ts`; that file is the canonical source, and the signatures below refer to it.
+Version 1, 2026-11-25. Written by the architect from plan v2 plus the v3 additions and the survey of open-source review tools; the current plan is `PLAN.md` (v3, rewritten whole 2026-11-30). Every worker builds to this file. Shared types live in `src/types.ts`; that file is the canonical source, and the signatures below refer to it.
 
 ## 0. Decisions
 
@@ -800,3 +800,13 @@ Decision: when the Claude role runs on a Claude subscription, it goes through th
 - **Config:** `claude-cli` is the default reviewer provider. `base-url` is refused for `claude-cli`. The model id may be a CLI alias (`sonnet`); the family is always `claude`. Prices stay required (API list prices; on a subscription they bound usage per run). The `anthropic` provider (pay-per-token API key) stays as an explicit alternative.
 - **CLI pin:** `claude-cli/package.json` pins `@anthropic-ai/claude-code` at an exact version (checked by `checkPin`: x.y.z only, lockfile must match), with integrity hashes in `claude-cli/package-lock.json`. On first use the review job copies both to `$RUNNER_TEMP` and runs `npm ci` with only `PATH` and `HOME` in its environment. The action stays a `node24` action; the install happens in code because the provider can come from the base-branch file, which `action.yml` cannot see.
 - **Unverified until the first live run:** that `--json-schema` structured output completes within `--max-turns 1` with all tools off. If it does not, the result lands in `result` as text (handled) or the call fails neutral; it can never pass unchecked.
+
+## Amendment A5 (2026-11-30): plan v3 cleanup
+
+Additive only; no existing signature changed. Closes STATUS known gaps 1, 2, 3 and 7.
+
+- **Shared types:** `GateReason` gains `{ kind: "run-error"; stage: string }` (the run failed before a verdict; `stage` is the error's class name, never its message). `ReviewResult` gains optional `warnings?: string[]` (code-written notes on the run, at most 20, each at most 300 characters). Older artifacts without `warnings` still validate.
+- **Module 7 (gate):** `decide` makes `run-error` neutral with its own summary. `createSentinelCache(gh, repo, pr, botLogins?)`: with `botLogins`, a review by any other Bot is ignored, so another app cannot plant a cache hit in the read job; the read job passes the configured logins.
+- **Entry (read job):** `errorResult` reports `run-error` instead of a reviewer `model-failure` of kind `config`. `runReview` collects every warning it logs into `warnings`.
+- **Module 9 (output):** the validator accepts `run-error` and checks `warnings`; the review body shows "Notes on this run", each note sanitised to one line.
+- **Module 4 (models):** the OpenAI-compatible adapter sends `max_completion_tokens` for OpenAI reasoning models (o-series, GPT-5 and later; `outputTokensParam`) and `max_tokens` for every other model.

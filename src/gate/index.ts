@@ -76,6 +76,11 @@ export function decide(input: GateInput): GateResult {
   });
 
   if (has("fork-not-reviewed")) return neutral("Not reviewed (fork).");
+  const runError = has("run-error");
+  if (runError)
+    return neutral(
+      `Not reviewed: the review run failed before a verdict (${runError.stage}).`,
+    );
   const overCap = has("diff-over-cap");
   if (overCap)
     return neutral(
@@ -165,13 +170,21 @@ export function createSentinelCache(
   gh: GitHubReader,
   repo: string,
   pr: number,
+  /**
+   * Logins whose reviews count as our earlier rounds. When given, a review
+   * by any other Bot is ignored, so another app cannot plant a cache hit.
+   * Omitted: any Bot (the post job re-checks against the configured logins).
+   */
+  botLogins?: readonly string[],
 ): CacheStore {
+  const trusted = botLogins ? new Set(botLogins) : null;
   return {
     async get(key) {
       const reviews = await gh.listReviews(repo, pr);
       for (let i = reviews.length - 1; i >= 0; i--) {
         const r = reviews[i]!;
         if (r.authorType !== "Bot") continue;
+        if (trusted && !trusted.has(r.author)) continue;
         const s = parseRoundSentinel(r.body);
         if (!s || s.cacheKey !== key || s.headSha !== r.commitId) continue;
         if (!cacheable(s.conclusion)) return null;
