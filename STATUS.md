@@ -14,7 +14,7 @@
 ## 2026-11-27: Claude reviewer through the official CLI, CI (branch `claude-cli-and-ci`)
 
 - **Claude CLI adapter** (`src/models/claude-cli.ts`, amendment A4): the default Claude reviewer runs the official `claude -p` with a `claude setup-token` token from `CLAUDE_CODE_OAUTH_TOKEN`, no tools, one turn, JSON schema, isolated work dir and minimal environment, 300 s timeout. Errors, timeouts and unparseable output fail the role (neutral). The token never reaches argv, logs or error text, and the HTTP adapters refuse subscription tokens. Tested with a fake `claude` executable; **not yet run against the real CLI**.
-- **Pinned CLI:** `@anthropic-ai/claude-code` 2.1.323 in `claude-cli/package.json` + lockfile, installed with `npm ci` at run time.
+- **Pinned CLI:** `@anthropic-ai/claude-code` 2.1.331 (was 2.1.323; Dependabot #3) in `claude-cli/package.json` + lockfile, installed with `npm ci` at run time.
 - **Config:** `reviewer-provider` defaults to `claude-cli`; `reviewer-api-key-env` names the token variable; `base-url` refused for the CLI. The `anthropic` API-key path stays as an alternative.
 - **CI:** `.github/workflows/ci.yml` (typecheck + vitest on Node 24), `.github/workflows/secret-scan.yml` (gitleaks over full history), `.github/dependabot.yml` (npm at `/` and `/claude-cli`, github-actions; weekly, minor+patch grouped).
 - First live run to check: structured output within `--max-turns 1`, and that the CLI's `usage` field is present.
