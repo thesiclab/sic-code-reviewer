@@ -70,6 +70,12 @@ export interface GitHubWriter {
 
 export interface PostOptions {
   checkName: string;
+  /**
+   * false: post the review only, set no check run (a host whose GitHub
+   * credential has pull-requests write and nothing else). The verdict is then
+   * in the review body only. Default true.
+   */
+  setCheck?: boolean;
   writeSummary: (md: string) => void;
   /** Injected for tests; defaults to a real timer. Waits are capped at 30 s. */
   sleep?: (ms: number) => Promise<void>;
@@ -685,6 +691,7 @@ export async function postReview(
       : "";
   opts.writeSummary(renderReviewBodyOnly(result) + summaryNote);
 
+  if (opts.setCheck === false) return { delivered };
   const check = await gh.createCheckRun(
     repo,
     headSha,

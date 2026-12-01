@@ -19,6 +19,12 @@
 //   - the child gets a minimal environment, not the runner's: no
 //     ANTHROPIC_API_KEY, no ANTHROPIC_BASE_URL, no other secrets;
 //   - a hard timeout kills the process group.
+// A host that runs the reviewer itself (the local runner) may hand the child a
+// short allowlisted extra environment: ANTHROPIC_BASE_URL pointing at a
+// pass-through gateway on loopback (Claude Code keeps the login; the gateway
+// forwards Authorization unchanged, as Claude Code's LLM-gateway docs
+// describe), the CLI's off-switches, and a --settings file. Never a key or an
+// auth token variable. The GitHub Action never sets any of it.
 // Any CLI error, timeout or unparseable envelope fails the call; the role then
 // fails and the run goes neutral (the existing model-failure path). The model's
 // JSON is validated by our own schema check either way (fail closed).
@@ -54,6 +60,42 @@ export interface ClaudeCliOptions {
   tmpRoot?: string;
   /** Stdout cap; a bigger envelope is treated as a failure. Default 16 MiB. */
   maxStdoutBytes?: number;
+  /**
+   * Local runner only: extra environment for the child, checked by
+   * checkHostEnv (allowlisted names; ANTHROPIC_BASE_URL on loopback only).
+   */
+  hostEnv?: Record<string, string>;
+  /** Local runner only: a host settings file, passed as --settings <file>. */
+  settingsFile?: string;
+}
+
+/** Names a host may add to the child's environment. Values never hold credentials. */
+export const HOST_ENV_ALLOWED = new Set([
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+  "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+  "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS",
+  "CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING",
+  "DISABLE_TELEMETRY",
+  "DISABLE_ERROR_REPORTING",
+  "ENABLE_CLAUDEAI_MCP_SERVERS",
+]);
+
+const LOOPBACK_URL_RE =
+  /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?(\/[A-Za-z0-9._~\/-]*)?$/;
+
+/** Throws on a name off the allowlist or a non-loopback base URL. Exported for tests. */
+export function checkHostEnv(env: Record<string, string>): void {
+  for (const [k, v] of Object.entries(env)) {
+    if (!HOST_ENV_ALLOWED.has(k))
+      throw new Error(`host environment name not allowed: ${k.slice(0, 60)}`);
+    if (typeof v !== "string" || v.includes("\n") || v.length > 2048)
+      throw new Error(`host environment value for ${k} is not a short line`);
+    if (k === "ANTHROPIC_BASE_URL" && !LOOPBACK_URL_RE.test(v))
+      throw new Error(
+        "ANTHROPIC_BASE_URL must be a pass-through gateway on loopback (http://127.0.0.1...)",
+      );
+  }
 }
 
 const STDERR_KEEP = 4096;
@@ -64,8 +106,10 @@ export function buildClaudeArgs(
   spec: ModelSpec,
   req: ModelRequest,
   systemPromptFile: string,
+  settingsFile?: string,
 ): string[] {
   return [
+    ...(settingsFile ? ["--settings", settingsFile] : []),
     "-p",
     "--output-format",
     "json",
@@ -117,14 +161,14 @@ export function scrubToken(text: string, token: string): string {
   return shortMessage(t);
 }
 
-type RunOutcome =
+export type RunOutcome =
   | { kind: "spawn-error"; code: string }
   | { kind: "timeout" }
   | { kind: "aborted" }
   | { kind: "too-big" }
   | { kind: "exit"; code: number | null; stdout: string; stderr: string };
 
-function runChild(
+export function runChild(
   command: string,
   args: string[],
   env: Record<string, string>,
@@ -310,19 +354,41 @@ export function createClaudeCliAdapter(
         ),
       });
     }
+    if (opts.hostEnv) {
+      try {
+        checkHostEnv(opts.hostEnv);
+      } catch (e) {
+        return fail({
+          kind: "config",
+          message: e instanceof Error ? e.message : "host environment refused",
+        });
+      }
+    }
+    if (
+      opts.settingsFile !== undefined &&
+      !/^\/[A-Za-z0-9._\/-]{1,400}$/.test(opts.settingsFile)
+    )
+      return fail({
+        kind: "config",
+        message: "settings file must be an absolute plain path",
+      });
     const workDir = mkdtempSync(join(opts.tmpRoot ?? tmpdir(), "sic-claude-"));
     try {
       const sysFile = join(workDir, "system-prompt.md");
       writeFileSync(sysFile, req.system, { encoding: "utf8", mode: 0o600 });
       const outcome = await runChild(
         command,
-        buildClaudeArgs(spec, req, sysFile),
-        buildClaudeEnv(
-          token,
-          workDir,
-          opts.path ?? process.env.PATH ?? "",
-          req.maxOutputTokens,
-        ),
+        buildClaudeArgs(spec, req, sysFile, opts.settingsFile),
+        {
+          ...(opts.hostEnv ?? {}),
+          // the adapter's own names always win over the host's
+          ...buildClaudeEnv(
+            token,
+            workDir,
+            opts.path ?? process.env.PATH ?? "",
+            req.maxOutputTokens,
+          ),
+        },
         workDir,
         req.user,
         opts.timeoutMs,

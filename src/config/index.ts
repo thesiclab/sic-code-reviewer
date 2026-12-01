@@ -212,11 +212,12 @@ function buildSpec(role: string, f: ModelFields): ModelSpec {
   const provider = (f.provider ?? "").toLowerCase();
   if (
     provider !== "claude-cli" &&
+    provider !== "codex-cli" &&
     provider !== "anthropic" &&
     provider !== "openai-compatible"
   )
     throw new ConfigError(
-      `${role}-provider must be 'claude-cli', 'anthropic' or 'openai-compatible'`,
+      `${role}-provider must be 'claude-cli', 'codex-cli', 'anthropic' or 'openai-compatible'`,
     );
   if (!f.model) throw new ConfigError(`${role}-model is required`);
   if (!/^[\w.:/@-]{1,128}$/.test(f.model))
@@ -243,11 +244,11 @@ function buildSpec(role: string, f: ModelFields): ModelSpec {
       throw new ConfigError(
         `${role}-base-url is not allowed with claude-cli (a subscription token never goes through a gateway)`,
       );
-  } else if (provider === "openai-compatible") {
+  } else if (provider === "openai-compatible" || provider === "codex-cli") {
+    // codex-cli: a custom Responses provider with a key; Codex's own ChatGPT
+    // login is never used, so a base URL is always required.
     if (!f.baseUrl)
-      throw new ConfigError(
-        `${role}-base-url is required for openai-compatible`,
-      );
+      throw new ConfigError(`${role}-base-url is required for ${provider}`);
     baseUrl = checkBaseUrl(f.baseUrl, `${role}-base-url`);
   } else if (f.baseUrl) {
     baseUrl = checkBaseUrl(f.baseUrl, `${role}-base-url`);

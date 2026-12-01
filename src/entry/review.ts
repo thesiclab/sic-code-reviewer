@@ -538,6 +538,11 @@ export function realAdapterFactory(
         spec,
         `no ${spec.provider === "claude-cli" ? "setup-token" : "API key"} in the configured environment variable for ${spec.model}`,
       );
+    if (spec.provider === "codex-cli")
+      return failingAdapter(
+        spec,
+        "codex-cli runs where the host provides a pinned Codex binary (the local runner), not in the Action",
+      );
     if (spec.provider === "claude-cli")
       return createClaudeCliAdapter(spec, {
         token: apiKey,
