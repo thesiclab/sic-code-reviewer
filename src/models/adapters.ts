@@ -296,6 +296,20 @@ async function postJson(
 }
 
 /**
+ * OpenAI's reasoning models (o-series, GPT-5 and later) refuse `max_tokens`
+ * and want `max_completion_tokens`; every other OpenAI-compatible server we
+ * know takes `max_tokens`.
+ */
+export function outputTokensParam(
+  model: string,
+): "max_tokens" | "max_completion_tokens" {
+  const id = model.toLowerCase().replace(/^.*\//, "");
+  return /^(o[1-9]|gpt-([5-9]|\d{2,}))/.test(id)
+    ? "max_completion_tokens"
+    : "max_tokens";
+}
+
+/**
  * Structured-output schemas reject numeric and string-length constraints, and
  * every object needs additionalProperties:false. Code validates the bounds.
  */
@@ -471,7 +485,7 @@ export function createOpenAICompatAdapter(
     for (;;) {
       const body: Record<string, unknown> = {
         model: spec.model,
-        max_tokens: req.maxOutputTokens,
+        [outputTokensParam(spec.model)]: req.maxOutputTokens,
         messages: [
           { role: "system", content: req.system },
           { role: "user", content: req.user },

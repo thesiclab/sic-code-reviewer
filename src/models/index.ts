@@ -14,6 +14,15 @@ export {
   isSubscriptionToken,
 } from "./adapters.js";
 export type { ClaudeCliOptions } from "./claude-cli.js";
+export type { CodexCliOptions } from "./codex-cli.js";
+export {
+  createCodexCliAdapter,
+  buildCodexArgs,
+  buildCodexConfig,
+  buildCodexEnv,
+  parseCodexEvents,
+  CODEX_KEY_ENV,
+} from "./codex-cli.js";
 export {
   createClaudeCliAdapter,
   buildClaudeArgs,

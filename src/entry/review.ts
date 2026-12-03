@@ -17,7 +17,6 @@ import type {
   FilteredFinding,
   Finding,
   GateReason,
-  ModelError,
   ModelResult,
   ModelSpec,
   NotRead,
@@ -151,10 +150,13 @@ function emptyResult(
   };
 }
 
+/** Caps on the code-written notes carried in the result. */
+export const MAX_WARNINGS = 20;
+export const MAX_WARNING_CHARS = 300;
+
 /**
- * The artifact for a run that crashed. There is no "internal error" gate
- * reason in the contract, so it is reported as a reviewer failure of kind
- * "config"; the result is neutral either way.
+ * The artifact for a run that crashed before a verdict: gate reason
+ * "run-error" with the error's class name (never its message), so neutral.
  */
 export function errorResult(
   repo: string,
@@ -164,14 +166,11 @@ export function errorResult(
   err: unknown,
 ): ReviewResult {
   const name = err instanceof Error ? err.name : "Error";
-  const error: ModelError = {
-    kind: "config",
-    message: `review job failed before a verdict (${name})`,
-  };
+  const stage = /^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(name) ? name : "Error";
   const r = emptyResult(repo, pr, headSha, baseSha, null);
   r.gate = decide({
     findings: [],
-    failures: [{ kind: "model-failure", role: "reviewer", error }],
+    failures: [{ kind: "run-error", stage }],
   });
   return r;
 }
@@ -181,7 +180,15 @@ const sameProvider = (a: ModelSpec, b: ModelSpec) =>
   a.provider === b.provider && (a.baseUrl ?? "") === (b.baseUrl ?? "");
 
 export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
-  const warn = d.warn ?? (() => {});
+  // Every warning is code-written; it goes to the log and into the review's notes.
+  const notes: string[] = [];
+  const warn = (msg: string) => {
+    if (notes.length < MAX_WARNINGS && !notes.includes(msg))
+      notes.push(msg.slice(0, MAX_WARNING_CHARS));
+    d.warn?.(msg);
+  };
+  const withNotes = (r: ReviewResult): ReviewResult =>
+    notes.length ? { ...r, warnings: [...notes] } : r;
   const pr = await d.gh.getPr(d.repo, d.prNumber);
 
   // Trusted config only: action inputs + the BASE commit's file.
@@ -201,7 +208,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
       ...over,
     };
     r.gate = decide({ findings: r.findings, failures });
-    return r;
+    return withNotes(r);
   };
 
   if (pr.isFork) return stop([{ kind: "fork-not-reviewed" }]);
@@ -267,18 +274,18 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     adversary: adversarySpec ? providerLabel(adversarySpec) : null,
     actionVersion: d.actionVersion,
   });
-  const cache = d.cache ?? createSentinelCache(d.gh, d.repo, d.prNumber);
+  const cache = d.cache ?? createSentinelCache(d.gh, d.repo, d.prNumber, config.botLogins);
   try {
     const hit = await cache.get(key);
     if (hit)
-      return {
+      return withNotes({
         ...hit,
         repo: d.repo,
         prNumber: d.prNumber,
         headSha: pr.headSha,
         baseSha: pr.baseSha,
         cacheKey: key,
-      };
+      });
   } catch {
     warn("cache lookup failed; reviewing");
   }
@@ -462,6 +469,7 @@ export async function runReview(d: ReviewDeps): Promise<ReviewResult> {
     redactions,
     counts: countPlacements(findings),
   };
+  if (notes.length) result.warnings = [...notes];
   if (gate.conclusion !== "neutral") {
     try {
       await cache.put(key, result);
@@ -529,6 +537,11 @@ export function realAdapterFactory(
       return failingAdapter(
         spec,
         `no ${spec.provider === "claude-cli" ? "setup-token" : "API key"} in the configured environment variable for ${spec.model}`,
+      );
+    if (spec.provider === "codex-cli")
+      return failingAdapter(
+        spec,
+        "codex-cli runs where the host provides a pinned Codex binary (the local runner), not in the Action",
       );
     if (spec.provider === "claude-cli")
       return createClaudeCliAdapter(spec, {

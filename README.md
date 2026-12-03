@@ -17,7 +17,7 @@ The check **fails** when a critical or high finding survives. It is **neutral, n
 
 This is a crowded field. CodeRabbit, GitHub Copilot code review, Greptile and Qodo/PR-Agent are mature products, and there are at least six open-source multi-model or adversarial review Actions (our survey read 17 of them). We do not claim to be better than them.
 
-Our claim is narrower: **two model families plus an adversary catch more real bugs and cry wolf less than one model.** That is a hypothesis. A published benchmark from a similar project (ai-jury) found a panel raised recall but lowered precision. The evaluation harness in this repo exists to test our claim: replays of past PRs, planted-bug PRs, an injection set and AACR-Bench, comparing a single model, two families without an adversary, and the full duo. We will publish the numbers either way, and the kill test in `../plan.md` says when we stop.
+Our claim is narrower: **two model families plus an adversary catch more real bugs and cry wolf less than one model.** That is a hypothesis. A published benchmark from a similar project (ai-jury) found a panel raised recall but lowered precision. The evaluation harness in this repo exists to test our claim: replays of past PRs, planted-bug PRs, an injection set and AACR-Bench, comparing a single model, two families without an adversary, and the full duo. We will publish the numbers either way, and the kill test in `PLAN.md` says when we stop.
 
 Why a second family matters to us: the lab's own PRs are written by an agent that runs on Claude. A Claude-only reviewer would be half grading its own work.
 
@@ -76,6 +76,16 @@ guidance: |
 4. Make the `sic-code-reviewer` check required in branch protection if you want merges to wait for it.
 
 The default duo is a **Claude reviewer through the official Claude Code CLI and a GLM adversary** through Z.ai's OpenAI-compatible endpoint. For the CLI reviewer the prices are the API list prices: on a subscription they bound usage per run rather than a bill. Any OpenAI-compatible endpoint works for either role (GPT, Gemini through a compatible API, a local Ollama model on a self-hosted runner). Reviewer and adversary must be different families for a duo verdict; a same-family or reviewer-only setup runs with a warning and the check summary says "single family".
+
+## Run it on your own machine (local runner)
+
+The same pipeline also runs as a library on a machine you control, on a timer (polling; no inbound webhooks). Build it with `npm ci && npm run build` and import `dist/lib.js`. You provide three things:
+
+- a **`PrSource`**: list open pull requests, read one, its reviews and threads, the three commit ids (merge base, base, head) and a gzip source tarball of each. The reviewer never needs a clone: `createSnapshotGit` builds a private repository from the tarballs (our own tar reader writes only regular files, folders and symlinks, refuses `..` and absolute paths, and never writes through a symlink).
+- a **`GitHubWriter`**, or `null` for a dry run. `postReview(..., { setCheck: false })` posts the review only, for a credential that has pull requests write and nothing else; the verdict is then in the review body.
+- **model adapters**: `createClaudeCliAdapter` (the official Claude Code CLI; a host may pass a loopback pass-through `ANTHROPIC_BASE_URL` and a `--settings` file, nothing else) and `createCodexCliAdapter` (the official OpenAI Codex CLI with a custom Responses provider and its key, for example GLM through Z.ai; Codex's own ChatGPT login is never used), or the HTTP adapters.
+
+`runLocal` reviews only pull requests whose author is on your list (checked on the list and again on the full record), skips drafts and heads it already reviewed, reviews at most a few per run, and stops retrying a head after two failed attempts. If you use consumer subscriptions, keep to your providers' terms: review your own work, do not share the credential, and keep volume ordinary.
 
 ## Development
 

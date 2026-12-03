@@ -70,6 +70,12 @@ export interface GitHubWriter {
 
 export interface PostOptions {
   checkName: string;
+  /**
+   * false: post the review only, set no check run (a host whose GitHub
+   * credential has pull-requests write and nothing else). The verdict is then
+   * in the review body only. Default true.
+   */
+  setCheck?: boolean;
   writeSummary: (md: string) => void;
   /** Injected for tests; defaults to a real timer. Waits are capped at 30 s. */
   sleep?: (ms: number) => Promise<void>;
@@ -326,6 +332,12 @@ function renderBody(result: ReviewResult, opts: RenderOptions): string {
       out.push(`- …and ${result.notRead.length - 200} more.`);
     out.push("");
   }
+  if (result.warnings?.length) {
+    out.push("### Notes on this run", "");
+    for (const w of result.warnings.slice(0, 20))
+      out.push(`- ${oneLineText(w, 300)}`);
+    out.push("");
+  }
   const red = result.redactions.filter((r) => r.count > 0);
   if (red.length) {
     out.push(
@@ -394,6 +406,7 @@ const GATE_KINDS = new Set([
   "fork-not-reviewed",
   "diff-over-cap",
   "cached",
+  "run-error",
 ]);
 const MAX_FINDINGS = 500;
 
@@ -475,6 +488,9 @@ function checkReason(v: unknown, path: string, errors: string[]): void {
     case "cached":
       if (!isStr(v.cacheKey)) errors.push(`${path}.cacheKey: invalid`);
       break;
+    case "run-error":
+      if (!isStr(v.stage)) errors.push(`${path}.stage: invalid`);
+      break;
   }
 }
 
@@ -512,6 +528,13 @@ export function validateReviewResult(v: unknown): SchemaCheck<ReviewResult> {
   if (!Array.isArray(v.findings)) errors.push("findings: not an array");
   else if (v.findings.length > MAX_FINDINGS) errors.push("findings: too many");
   else v.findings.forEach((f, i) => checkFinding(f, `findings[${i}]`, errors));
+  if (
+    v.warnings !== undefined &&
+    (!Array.isArray(v.warnings) ||
+      v.warnings.length > 20 ||
+      !v.warnings.every((w) => isStr(w) && w.length <= 300))
+  )
+    errors.push("warnings: invalid");
   if (
     !Array.isArray(v.notRead) ||
     !v.notRead.every(
@@ -668,6 +691,7 @@ export async function postReview(
       : "";
   opts.writeSummary(renderReviewBodyOnly(result) + summaryNote);
 
+  if (opts.setCheck === false) return { delivered };
   const check = await gh.createCheckRun(
     repo,
     headSha,
